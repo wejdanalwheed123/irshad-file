@@ -155,6 +155,10 @@
 
   /* ---------- Print ---------- */
   #printAllContainer{display:none;}
+  body.pdf-mode #appRoot, body.pdf-mode #syncBadge{display:none !important;}
+  body.pdf-mode{background:#fff;}
+  body.pdf-mode #printAllContainer{display:block; width:794px; background:#fff; margin:0; direction:rtl;}
+  body.pdf-mode #printAllContainer .print-section{padding:34px 30px; background:#fff;}
   @page{ margin:0; size: A4; }
   @media print{
     html, body{background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact;}
@@ -316,6 +320,8 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-app-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-firestore-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const STORE_KEY = 'guidance-file-v1';
 let DATA = {
@@ -540,7 +546,7 @@ function printSingleBlock(html, title){
   const container = document.getElementById('printAllContainer');
   container.innerHTML = `<div class="print-section"><h2 class="print-h">${escapeHtml(title)}</h2>${html}</div>`;
   document.body.classList.add('printing-all');
-  window.print();
+  startPrint();
 }
 /* ---- Table-based print helpers: every section prints as a styled, organized report ---- */
 function printTable(columns, rows){
@@ -2293,13 +2299,13 @@ function printCurrentSection(){
   const container = document.getElementById('printAllContainer');
   container.innerHTML = `<div class="print-section">${topbar}${html}${footer}</div>`;
   document.body.classList.add('printing-all');
-  window.print();
+  startPrint();
 }
 function printSingleBlock(html, title){
   const container = document.getElementById('printAllContainer');
   container.innerHTML = `<div class="print-section">${printTopbar(title)}${html}${printFooterHtml()}</div>`;
   document.body.classList.add('printing-all');
-  window.print();
+  startPrint();
 }
 function printDisciplineMonth(monthId){
   const m = DATA.disciplineMonths.find(x=>x.id===monthId);
@@ -2341,7 +2347,79 @@ function printAllSections(){
     return `<div class="${cls}">${topbar}${html}${footer}</div>`;
   }).join('');
   document.body.classList.add('printing-all');
+  startPrint();
+}
+
+/* ---- Print: normal browsers use the print dialog; the iPhone home-screen app cannot print, so it exports a PDF instead ---- */
+function isStandaloneApp(){
+  return window.navigator.standalone===true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.__forceStandalone===true;
+}
+function startPrint(){
+  if(isStandaloneApp()){ exportPdf(); return; }
   window.print();
+}
+async function exportPdf(){
+  const box=document.getElementById('printAllContainer');
+  if(!window.html2canvas || !window.jspdf){ document.body.classList.remove('printing-all'); alert('أداة PDF لم تُحمّل، تأكدي من الإنترنت ثم حاولي مرة ثانية.'); return; }
+  const toast=document.createElement('div');
+  toast.textContent='جاري تجهيز ملف PDF…';
+  toast.style.cssText='position:fixed;bottom:20px;left:16px;right:16px;margin:auto;max-width:320px;background:#1F4E42;color:#fff;border-radius:12px;padding:10px 14px;text-align:center;font-weight:700;z-index:10000';
+  document.body.appendChild(toast);
+  document.body.classList.remove('printing-all');
+  document.body.classList.add('pdf-mode');
+  try{
+    try{ await document.fonts.ready; }catch(e){}
+    await new Promise(r=>setTimeout(r,150));
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+    const W=794, pageH=Math.floor(W*297/210), PER_CHUNK=3;   // small canvases (3 pages at a time) so the phone does not run out of memory
+    let first=true, pageNo=0;
+    const tick=()=>new Promise(r=>setTimeout(r,30));
+    window.scrollTo(0,0);
+    for(const sec of Array.from(box.querySelectorAll('.print-section'))){
+      const top=sec.getBoundingClientRect().top, H=sec.offsetHeight;
+      const cuts=Array.from(sec.querySelectorAll('tr,h3,h4,.print-topbar,.print-footer,.name-list-block,.print-block')).map(e=>e.getBoundingClientRect().bottom-top);
+      // plan the pages of this section
+      const pages=[]; let y=0;
+      while(y<H-2){
+        let end=Math.min(y+pageH,H);
+        if(end<H){ const ok=cuts.filter(b=>b>y+120&&b<=y+pageH); if(ok.length) end=Math.max.apply(null,ok); }
+        pages.push([y,end]); y=end;
+      }
+      for(let i=0;i<pages.length;i+=PER_CHUNK){
+        const group=pages.slice(i,i+PER_CHUNK), g0=group[0][0], g1=group[group.length-1][1];
+        const sc=Math.min(1.6, Math.sqrt(9000000/(W*(g1-g0))));
+        const cv=await html2canvas(sec,{scale:sc,backgroundColor:'#ffffff',width:W,windowWidth:W,x:0,y:top+window.scrollY+g0,height:g1-g0,scrollX:0,scrollY:0});
+        const k=cv.width/W;
+        for(const [p0,p1] of group){
+          const pc=document.createElement('canvas'); pc.width=cv.width; pc.height=Math.max(1,Math.round((p1-p0)*k));
+          const cx=pc.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,pc.width,pc.height);
+          cx.drawImage(cv,0,Math.round((p0-g0)*k),cv.width,pc.height,0,0,cv.width,pc.height);
+          if(!first) pdf.addPage(); first=false;
+          pdf.addImage(pc.toDataURL('image/jpeg',0.85),'JPEG',0,0,210,(p1-p0)*210/W);
+          pc.width=0; pc.height=0;
+          pageNo++; toast.textContent='جاري تجهيز ملف PDF… صفحة '+pageNo;
+        }
+        cv.width=0; cv.height=0;
+        await tick();
+      }
+    }
+    const blob=pdf.output('blob');
+    const name='سجل الإرشاد '+new Date().toISOString().slice(0,10)+'.pdf';
+    let shared=false;
+    try{
+      const file=new File([blob],name,{type:'application/pdf'});
+      if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:name}); shared=true; }
+    }catch(e){ if(e&&e.name==='AbortError') shared=true; }
+    if(!shared){
+      const url=URL.createObjectURL(blob), a=document.createElement('a');
+      a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }
+  }catch(e){
+    console.error(e); alert('تعذّر تصدير الملف، حاولي مرة ثانية.');
+  }finally{
+    document.body.classList.remove('pdf-mode'); toast.remove();
+  }
 }
 window.addEventListener('afterprint', ()=>{
   document.body.classList.remove('printing-all');
