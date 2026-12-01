@@ -155,10 +155,52 @@
 
   /* ---------- Print ---------- */
   #printAllContainer{display:none;}
-  body.pdf-mode #appRoot, body.pdf-mode #syncBadge{display:none !important;}
-  body.pdf-mode{background:#fff;}
-  body.pdf-mode #printAllContainer{display:block; width:794px; background:#fff; margin:0; direction:rtl;}
-  body.pdf-mode #printAllContainer .print-section{padding:34px 30px; background:#fff;}
+  body.pdf-mode #appRoot, body.pdf-mode #syncBadge, body.pdf-mode header.top{display:none !important;}
+  body.pdf-mode{background:#fff; overflow-x:visible; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  body.pdf-mode #printAllContainer{display:block; position:absolute; left:0; top:0; width:794px; background:#fff; margin:0; direction:rtl;}
+  body.pdf-mode #printAllContainer .print-section{padding:34px 30px; background:#fff; box-sizing:border-box;}
+  body.pdf-mode #printAllContainer .btn, body.pdf-mode #printAllContainer .entry-add-form, body.pdf-mode #printAllContainer .name-add-row,
+  body.pdf-mode #printAllContainer .log-del, body.pdf-mode #printAllContainer .btn-danger, body.pdf-mode #printAllContainer .btn-edit,
+  body.pdf-mode #printAllContainer details, body.pdf-mode #printAllContainer input[type=file], body.pdf-mode #printAllContainer .name-tag button,
+  body.pdf-mode #printAllContainer .chev{display:none !important;}
+  body.pdf-mode #printAllContainer .card{box-shadow:none; border:none;}
+  body.pdf-mode #printAllContainer .entry-body-wrap, body.pdf-mode #printAllContainer .sub-body-wrap{display:block !important;}
+  body.pdf-mode #printAllContainer .print-section.cover-print-page{padding:0 !important; width:794px; height:1123px; overflow:hidden;}
+  body.pdf-mode #printAllContainer .print-section.cover-print-page .cover-page{border-radius:0; border:none; width:794px; height:1123px; min-height:0; margin:0; overflow:hidden; display:flex;}
+  body.pdf-mode #printAllContainer .print-section.cover-print-page .cover-bg{width:794px; height:1123px; min-height:0; padding:113px 76px; box-sizing:border-box;}
+  /* PDF export (iPhone app): same look as the printed report */
+  body.pdf-mode .print-topbar{display:flex; justify-content:space-between; align-items:flex-end; gap:14px;
+      border-bottom:2.5px solid #1F4E42; padding-bottom:10px; margin-bottom:16px;}
+  body.pdf-mode .print-topbar .ptb-title{font-size:21px; font-weight:900; color:#1F4E42;}
+  body.pdf-mode .print-topbar .ptb-meta{text-align:left; font-size:11px; color:#5b6a64; line-height:1.7;}
+  body.pdf-mode #printAllContainer h2.print-h{display:none;}
+  body.pdf-mode .print-table-wrap{border-radius:10px; overflow:hidden; border:1px solid #d8e2de; margin:8px 0 20px; box-shadow:0 1px 3px rgba(0,0,0,0.04);}
+  body.pdf-mode .print-table{width:100%; border-collapse:collapse; font-size:12px;}
+  body.pdf-mode .print-table thead th{background:#1F4E42; color:#fff; font-weight:700; text-align:right; padding:10px 12px; border:none;
+      -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact;}
+  body.pdf-mode .print-table tbody td{padding:8px 12px; text-align:right; vertical-align:top; border-bottom:1px solid #e7ece9; border-left:none; border-right:none;}
+  body.pdf-mode .print-table tbody tr:last-child td{border-bottom:none;}
+  body.pdf-mode .print-table tbody tr:nth-child(even){background:#F3F8F6; -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact;}
+  body.pdf-mode .print-table tbody td:first-child, body.pdf-mode .print-table thead th:first-child{width:34px; color:#8a9793; font-weight:700;}
+  body.pdf-mode .pill{display:inline-block; padding:3px 11px; border-radius:999px; font-size:10.5px; font-weight:700;
+      -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact;}
+  body.pdf-mode .pill-green{background:#E1F3E8; color:#1F7A4D;}
+  body.pdf-mode .pill-red{background:#FBE4E4; color:#C94B4B;}
+  body.pdf-mode .pill-amber{background:#FBF0DC; color:#A5721F;}
+  body.pdf-mode .pill-teal{background:#E2F0EC; color:#1F4E42;}
+  body.pdf-mode .print-stats{display:flex; gap:10px; margin-bottom:16px;}
+  body.pdf-mode .print-stat-box{flex:1; border-radius:10px; padding:12px 14px; text-align:center;
+      -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact;}
+  body.pdf-mode .print-stat-box .n{font-size:22px; font-weight:900; display:block;}
+  body.pdf-mode .print-stat-box .l{font-size:11px; font-weight:700; margin-top:2px;}
+  body.pdf-mode .print-stat-neutral{background:#F0F0F0; color:#555;}
+  body.pdf-mode .print-stat-red{background:#FBE4E4; color:#C94B4B;}
+  body.pdf-mode .print-stat-green{background:#E1F3E8; color:#1F7A4D;}
+  body.pdf-mode .print-subhead{font-weight:900; font-size:13.5px; margin:16px 0 8px; color:#1F4E42; display:flex; align-items:center; gap:6px;}
+  body.pdf-mode .print-footer{margin-top:34px; padding-top:16px; border-top:1.5px dashed #c7cfcb;
+      display:flex; justify-content:space-between; font-size:12px; color:#333;}
+  body.pdf-mode .print-footer .pf-col{text-align:center; flex:1;}
+  body.pdf-mode .print-footer .pf-label{color:#5b6a64; font-size:11px; margin-bottom:18px;}
   @page{ margin:0; size: A4; }
   @media print{
     html, body{background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact;}
@@ -2388,7 +2430,7 @@ async function exportPdf(){
       for(let i=0;i<pages.length;i+=PER_CHUNK){
         const group=pages.slice(i,i+PER_CHUNK), g0=group[0][0], g1=group[group.length-1][1];
         const sc=Math.min(1.6, Math.sqrt(9000000/(W*(g1-g0))));
-        const cv=await html2canvas(sec,{scale:sc,backgroundColor:'#ffffff',width:W,windowWidth:W,x:0,y:top+window.scrollY+g0,height:g1-g0,scrollX:0,scrollY:0});
+        const cv=await html2canvas(sec,{scale:sc,backgroundColor:'#ffffff',width:W,windowWidth:W,x:sec.getBoundingClientRect().left+window.scrollX,y:top+window.scrollY+g0,height:g1-g0,scrollX:0,scrollY:0});
         const k=cv.width/W;
         for(const [p0,p1] of group){
           const pc=document.createElement('canvas'); pc.width=cv.width; pc.height=Math.max(1,Math.round((p1-p0)*k));
