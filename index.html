@@ -253,7 +253,11 @@
   .pform .pf-ev{height:170px; text-align:center;}
   .pform .pf-photos{display:flex; flex-wrap:wrap; gap:8px; justify-content:center;}
   .pform .pf-photos img{height:110px; width:auto; max-width:200px; object-fit:cover; border:1px solid #ccc;}
-  .pform .pf-principal{margin:26px 60px 0 0; font-size:14px; font-weight:700;}
+  .pform .pf-bottom{display:flex; justify-content:space-between; align-items:center; margin:22px 40px 0 40px;}
+  .pform .pf-principal{font-size:14px; font-weight:700; text-align:center;}
+  .pform .pf-sig{height:70px; display:flex; align-items:center; justify-content:center;}
+  .pform .pf-sig img{max-height:64px; max-width:170px;}
+  .pform .pf-stamp img{width:120px; height:120px; object-fit:contain;}
   @page{ margin:0; size: A4; }
   @media print{
     html, body{background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact;}
@@ -978,7 +982,8 @@ function renderMeetings(){
        ${it.recommendations ? `<div class="entry-body"><b>التوصيات:</b> ${escapeHtml(it.recommendations)}</div>` : ''}`
     )).join('');
   return `
-    <div class="section-head"><div><h2>الاجتماعات</h2><div class="desc">سجل الاجتماعات، الفئة المستهدفة، والتوصيات.</div></div></div>
+    <div class="section-head"><div><h2>الاجتماعات</h2><div class="desc">سجل الاجتماعات، الفئة المستهدفة، والتوصيات.</div></div>
+      <button class="btn btn-ghost" onclick="printAllMeetings()">🖨️ طباعة كل الاجتماعات (ملف واحد)</button></div>
     <div class="entry-add-form">
       <div class="field-row">
         <div class="field"><label>العنوان</label><input type="text" id="meetTitle"></div>
@@ -1017,7 +1022,7 @@ function printPositiveMeeting(id){
   if(!it) return;
   printOfficialMeeting({title:it.topic, date:it.date, time:it.time, target:'أعضاء لجنة السلوك الإيجابي.', details:it.report, recs:it.recommendations, attendees:it.attendees});
 }
-function printOfficialMeeting(m){
+function meetingFormHtml(m){
   const day = m.date ? new Date(m.date).toLocaleDateString('ar-SA-u-ca-gregory',{weekday:'long'}) : '';
   const lines = s => String(s||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
   const title = /^\s*(اجتماع|محضر)/.test(m.title||'') ? m.title : 'اجتماع '+(m.title||'');
@@ -1053,8 +1058,25 @@ function printOfficialMeeting(m){
     </div>
     <div class="mf-foot"><span>الموجهة الطلابية: وجدان الوهيد</span><span>مديرة المدرسة: سميحة الطويرقي</span></div>
   </div>`;
-  const container = document.getElementById('printAllContainer');
-  container.innerHTML = html;
+  return html;
+}
+function printOfficialMeeting(m){
+  document.getElementById('printAllContainer').innerHTML = meetingFormHtml(m);
+  document.body.classList.add('printing-all');
+  startPrint();
+}
+function meetingArgs(it){ return {title:it.title, date:it.date, time:it.time, target:it.targetGroup, details:it.details, recs:it.recommendations, attendees:it.attendees}; }
+function printAllMeetings(){
+  const items = DATA.meetings.slice().sort((a,b)=> new Date(a.date)-new Date(b.date));
+  if(!items.length){ alert('لا يوجد اجتماعات للطباعة.'); return; }
+  document.getElementById('printAllContainer').innerHTML = items.map(it=>meetingFormHtml(meetingArgs(it))).join('');
+  document.body.classList.add('printing-all');
+  startPrint();
+}
+function printAllPositiveMeetings(){
+  const items = DATA.positiveMeetings.slice().sort((a,b)=> new Date(a.date)-new Date(b.date));
+  if(!items.length){ alert('لا يوجد اجتماعات للطباعة.'); return; }
+  document.getElementById('printAllContainer').innerHTML = items.map(it=>meetingFormHtml({title:it.topic, date:it.date, time:it.time, target:'أعضاء لجنة السلوك الإيجابي.', details:it.report, recs:it.recommendations, attendees:it.attendees})).join('');
   document.body.classList.add('printing-all');
   startPrint();
 }
@@ -1070,7 +1092,6 @@ function programFormHtml(p){
   for(let i=0;i<n;i++){
     plan+=`<tr><td class="pf-num">${i+1}</td><td>${esc(lines[i]||'')}</td>${i===0?`<td class="pf-own" rowspan="${n}">${esc(owner)}</td>`:''}</tr>`;
   }
-  const photos=(p.photos||[]).slice(0,6).map(ph=>`<img src="${ph}" alt="">`).join('');
   return `<div class="print-section pform">
     <div class="pf-head"><img src="${LOGO_IMAGE_DATA}" alt=""></div>
     <div class="pf-rule"></div>
@@ -1083,9 +1104,11 @@ function programFormHtml(p){
       <tr><td class="pf-l">هدف البرنامج</td><td colspan="3" class="pf-goal">${esc(p.report||'').replace(/\n/g,'<br>')}</td></tr>
       ${plan}
       <tr><td class="pf-l">اسم المنفذة</td><td colspan="3">${esc(owner)}</td></tr>
-      <tr><td class="pf-l pf-evl">الشواهد</td><td colspan="3" class="pf-ev"><div class="pf-photos">${photos}</div></td></tr>
     </tbody></table>
-    <div class="pf-principal">مديرة المدرسة: سميحة الطويرقي</div>
+    <div class="pf-bottom">
+      <div class="pf-principal"><div>مديرة المدرسة: سميحة الطويرقي</div><div class="pf-sig"><img src="${MF_SIG_PRINCIPAL}" alt=""></div></div>
+      <div class="pf-stamp"><img src="${MF_STAMP}" alt=""></div>
+    </div>
   </div>`;
 }
 function printProgram(id){
@@ -1116,7 +1139,7 @@ function renderPrograms(){
   return `
     <div class="section-head">
       <div><h2>برامج الإرشاد</h2><div class="desc">كل برنامج له تقرير نصي ومعرض صور مرفق.</div></div>
-      <button class="btn btn-ghost" onclick="printAllPrograms()">🖨️ طباعة كل البرامج (استمارات)</button>
+      <button class="btn btn-ghost" onclick="printAllPrograms()">🖨️ تصدير كل البرامج (ملف واحد)</button>
     </div>
     <div class="entry-add-form">
       <div class="field-row">
@@ -2006,7 +2029,7 @@ function renderPositiveBehavior(){
     ${renderBehaviorInner()}
 
     <hr style="border:none; border-top:1px dashed var(--line); margin:24px 0;">
-    <div style="font-weight:900; font-size:15px; margin-bottom:10px;">اجتماعات السلوك الايجابي</div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;"><div style="font-weight:900; font-size:15px;">اجتماعات السلوك الايجابي</div><button class="btn btn-ghost" style="font-size:12px; padding:6px 10px;" onclick="printAllPositiveMeetings()">🖨️ طباعة كل الاجتماعات (ملف واحد)</button></div>
     <div class="entry-add-form">
       <div class="field-row">
         <div class="field"><label>موضوع الاجتماع</label><input type="text" id="pmTopic"></div>
