@@ -203,7 +203,7 @@
   body.pdf-mode .print-footer .pf-label{color:#5b6a64; font-size:11px; margin-bottom:18px;}
 
   /* ---- استمارة اجتماع رسمية ---- */
-  #printAllContainer .mform{direction:rtl; font-family:inherit; color:#2b2233; padding:36px 42px 24px !important; box-sizing:border-box; min-height:1090px; position:relative; display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  #printAllContainer .mform{direction:rtl; font-family:inherit; color:#2b2233; padding:36px 42px 24px !important; box-sizing:border-box; min-height:1000px; position:relative; display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
   .mform .mf-head{display:flex; justify-content:space-between; align-items:center;}
   .mform .mf-school{font-weight:800; font-size:15px; color:#4B1D7A;}
   .mform .mf-logo{height:62px; width:auto;}
@@ -258,6 +258,8 @@
   .pform .pf-sig{height:70px; display:flex; align-items:center; justify-content:center;}
   .pform .pf-sig img{max-height:64px; max-width:170px;}
   .pform .pf-stamp img{width:120px; height:120px; object-fit:contain;}
+  #printAllContainer .mform, #printAllContainer .pform{page-break-after:auto !important; break-after:auto !important;}
+  #printAllContainer .mform ~ .mform, #printAllContainer .pform ~ .pform{page-break-before:always; break-before:page;}
   @page{ margin:0; size: A4; }
   @media print{
     html, body{background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact;}
