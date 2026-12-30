@@ -1070,7 +1070,7 @@ function meetingFormHtml(m){
 function printOfficialMeeting(m){
   document.getElementById('printAllContainer').innerHTML = meetingFormHtml(m);
   document.body.classList.add('printing-all');
-  startPrint();
+  startPrint(true);
 }
 function meetingArgs(it){ return {title:it.title, date:it.date, time:it.time, target:it.targetGroup, details:it.details, recs:it.recommendations, attendees:it.attendees}; }
 function printAllMeetings(){
@@ -1121,7 +1121,7 @@ function programFormHtml(p){
 function printProgram(id){
   const p=DATA.programs.find(x=>x.id===id); if(!p) return;
   document.getElementById('printAllContainer').innerHTML=programFormHtml(p);
-  document.body.classList.add('printing-all'); startPrint();
+  document.body.classList.add('printing-all'); startPrint(true);
 }
 function printAllPrograms(){
   const items=DATA.programs.slice().sort((a,b)=> new Date(a.date)-new Date(b.date));
@@ -2602,7 +2602,9 @@ function isStandaloneApp(){
 }
 function startPrint(forcePdf){
   if(forcePdf || isStandaloneApp()){ exportPdf(); return; }
-  window.print();
+  window.scrollTo(0,0);
+  void document.body.offsetHeight;
+  setTimeout(()=>window.print(),400);
 }
 async function exportPdf(){
   const box=document.getElementById('printAllContainer');
