@@ -1078,14 +1078,14 @@ function printAllMeetings(){
   if(!items.length){ alert('لا يوجد اجتماعات للطباعة.'); return; }
   document.getElementById('printAllContainer').innerHTML = items.map(it=>meetingFormHtml(meetingArgs(it))).join('');
   document.body.classList.add('printing-all');
-  startPrint();
+  startPrint(true);
 }
 function printAllPositiveMeetings(){
   const items = DATA.positiveMeetings.slice().sort((a,b)=> new Date(a.date)-new Date(b.date));
   if(!items.length){ alert('لا يوجد اجتماعات للطباعة.'); return; }
   document.getElementById('printAllContainer').innerHTML = items.map(it=>meetingFormHtml({title:it.topic, date:it.date, time:it.time, target:'أعضاء لجنة السلوك الإيجابي.', details:it.report, recs:it.recommendations, attendees:it.attendees})).join('');
   document.body.classList.add('printing-all');
-  startPrint();
+  startPrint(true);
 }
 function programFormHtml(p){
   const esc=escapeHtml;
@@ -1127,7 +1127,7 @@ function printAllPrograms(){
   const items=DATA.programs.slice().sort((a,b)=> new Date(a.date)-new Date(b.date));
   if(!items.length){ alert('لا يوجد برامج للطباعة.'); return; }
   document.getElementById('printAllContainer').innerHTML=items.map(programFormHtml).join('');
-  document.body.classList.add('printing-all'); startPrint();
+  document.body.classList.add('printing-all'); startPrint(true);
 }
 function renderPrograms(){
   const items = DATA.programs.slice().sort((a,b)=> new Date(b.date)-new Date(a.date));
@@ -2600,8 +2600,8 @@ function printAllSections(){
 function isStandaloneApp(){
   return window.navigator.standalone===true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.__forceStandalone===true;
 }
-function startPrint(){
-  if(isStandaloneApp()){ exportPdf(); return; }
+function startPrint(forcePdf){
+  if(forcePdf || isStandaloneApp()){ exportPdf(); return; }
   window.print();
 }
 async function exportPdf(){
