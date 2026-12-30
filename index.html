@@ -203,7 +203,7 @@
   body.pdf-mode .print-footer .pf-label{color:#5b6a64; font-size:11px; margin-bottom:18px;}
 
   /* ---- استمارة اجتماع رسمية ---- */
-  #printAllContainer .mform{direction:rtl; font-family:inherit; color:#2b2233; padding:36px 42px 24px !important; box-sizing:border-box; min-height:1100px; position:relative; display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  #printAllContainer .mform{direction:rtl; font-family:inherit; color:#2b2233; padding:36px 42px 24px !important; box-sizing:border-box; min-height:1090px; position:relative; display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
   .mform .mf-head{display:flex; justify-content:space-between; align-items:center;}
   .mform .mf-school{font-weight:800; font-size:15px; color:#4B1D7A;}
   .mform .mf-logo{height:62px; width:auto;}
@@ -274,6 +274,8 @@
     .sub-body-wrap{display:block !important;}
     .chev{display:none !important;}
 
+    html, body.printing-all{height:auto !important; min-height:0 !important; overflow:visible !important;}
+    body.printing-all > *:not(#printAllContainer):not(script):not(style){display:none !important;}
     body.printing-all #appRoot{display:none;}
     body.printing-all #printAllContainer{display:block;}
     #printAllContainer .print-section{padding:34px 30px; page-break-after:always;}
@@ -2530,6 +2532,8 @@ const SECTION_LABELS = {
 };
 function printCurrentSection(){
   const key = currentSection;
+  if(key==='programs'){ printAllPrograms(); return; }
+  if(key==='meetings'){ printAllMeetings(); return; }
   const renderer = PRINT_RENDERERS[key] || SECTION_RENDERERS[key];
   const html = renderer();
   const topbar = key==='cover' ? '' : printTopbar(SECTION_LABELS[key]||'');
