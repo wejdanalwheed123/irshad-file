@@ -461,6 +461,7 @@ function uid(){ return Math.random().toString(36).slice(2,10); }
 /* ---------------- Generic edit modal ---------------- */
 const PROG_TRACKS=['إرشاد طلابي','نشاط طلابي','إرشاد صحي','أمن وسلامة','أخرى'];
 const PROG_KINDS=['ورشة','دورة','برنامج','لقاء','أخرى'];
+const PROG_ACTIONS=['حصة إرشادية','إذاعة','ركن','انفوجرافيك','وسائل التواصل الاجتماعي','مقطع مرئي','شراكة مجتمعية','ورشة عمل'];
 const PROG_AUD=['طالبات','أولياء أمور','معلمات','جميع المنسوبات','أخرى'];
 const PROG_OWNER_DEFAULT='الموجهة الطلابية: وجدان الوهيد';
 const EDIT_SCHEMAS = {
@@ -471,7 +472,6 @@ const EDIT_SCHEMAS = {
   meetings: {label:'اجتماع', section:'meetings', fields:[
     {key:'title', label:'العنوان', type:'text'},
     {key:'date', label:'التاريخ', type:'date'},
-    {key:'time', label:'الوقت', type:'text'},
     {key:'targetGroup', label:'الفئة المستهدفة', type:'text'},
     {key:'details', label:'التفاصيل', type:'textarea'},
     {key:'recommendations', label:'التوصيات (كل توصية بسطر)', type:'textarea'},
@@ -485,7 +485,7 @@ const EDIT_SCHEMAS = {
     {key:'kind', label:'نوعه', type:'select', options:PROG_KINDS},
     {key:'audience', label:'الفئة المستهدفة (مثل: طالبات، أولياء أمور)', type:'text'},
     {key:'report', label:'هدف البرنامج / التقرير', type:'textarea'},
-    {key:'actions', label:'الإجراءات (كل إجراء بسطر)', type:'textarea'},
+    {key:'actions', label:'الإجراءات', type:'checks', options:PROG_ACTIONS},
     {key:'owner', label:'مسؤولة التنفيذ', type:'text'},
   ]},
   health: {label:'حالة صحية', section:'health', fields:[
@@ -537,7 +537,6 @@ const EDIT_SCHEMAS = {
   positiveMeetings: {label:'اجتماع سلوك إيجابي', section:'positiveBehavior', fields:[
     {key:'topic', label:'الموضوع', type:'text'},
     {key:'date', label:'التاريخ', type:'date'},
-    {key:'time', label:'الوقت', type:'text'},
     {key:'report', label:'تقرير عن الاجتماع', type:'textarea'},
     {key:'recommendations', label:'التوصيات (كل توصية بسطر)', type:'textarea'},
     {key:'attendees', label:'الحاضرون (كل اسم بسطر)', type:'textarea'},
@@ -582,6 +581,10 @@ function openEditModal(dataKey, id){
     if(f.type==='textarea'){
       return `<div class="edit-field"><label>${escapeHtml(f.label)}</label><textarea id="editField_${f.key}">${escapeHtml(val)}</textarea></div>`;
     }
+    if(f.type==='checks'){
+      const cur=String(val).split(/\n+/).map(x=>x.trim()).filter(Boolean);
+      return `<div class="edit-field"><label>${escapeHtml(f.label)}</label><div id="editField_${f.key}" data-checks="1" style="display:flex;flex-wrap:wrap;gap:8px 16px;">${f.options.map(o=>`<label style="font-weight:600;"><input type="checkbox" value="${escapeHtml(o)}" ${cur.includes(o)?'checked':''}> ${escapeHtml(o)}</label>`).join('')}</div></div>`;
+    }
     if(f.type==='select'){
       return `<div class="edit-field"><label>${escapeHtml(f.label)}</label><select id="editField_${f.key}">${f.options.map(o=>`<option value="${escapeHtml(o)}" ${o===val?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select></div>`;
     }
@@ -600,7 +603,8 @@ function saveEditModal(){
   if(!item){ closeEditModal(); return; }
   schema.fields.forEach(f=>{
     const el = document.getElementById('editField_'+f.key);
-    if(el) item[f.key] = el.value;
+    if(el && el.dataset && el.dataset.checks) item[f.key] = Array.from(el.querySelectorAll('input:checked')).map(x=>x.value).join('\n');
+    else if(el) item[f.key] = el.value;
   });
   saveData();
   closeEditModal();
@@ -992,7 +996,6 @@ function renderMeetings(){
       <div class="field-row">
         <div class="field"><label>العنوان</label><input type="text" id="meetTitle"></div>
         <div class="field"><label>التاريخ</label><input type="date" id="meetDate"></div>
-        <div class="field"><label>الوقت</label><input type="text" id="meetTime" placeholder="مثال: 9:30 ص"></div>
       </div>
       <div class="field"><label>الفئة المستهدفة</label><input type="text" id="meetTarget" placeholder="مثال: طالبات الصف الثالث"></div>
       <div class="field"><label>التفاصيل</label><textarea class="longtext" style="min-height:60px" id="meetDetails"></textarea></div>
@@ -1009,7 +1012,7 @@ function addMeeting(){
   const targetGroup = document.getElementById('meetTarget').value.trim();
   const details = document.getElementById('meetDetails').value.trim();
   const recommendations = document.getElementById('meetRecs').value.trim();
-  const time = document.getElementById('meetTime').value.trim();
+  const time = '';
   const attendees = document.getElementById('meetAtt').value.trim();
   if(!title){ alert('أدخلي عنوان.'); return; }
   DATA.meetings.push({id:uid(), title, date, time, targetGroup, details, recommendations, attendees});
@@ -1048,7 +1051,7 @@ function meetingFormHtml(m){
     </div>
     <div class="mf-rule"></div>
     <h1 class="mf-title">${escapeHtml(title)}</h1>
-    <div class="mf-row">${meta('اليوم',day)}${meta('التاريخ',m.date?formatDate(m.date):'')}${meta('الوقت',m.time||'')}</div>
+    <div class="mf-row">${meta('اليوم',day)}${meta('التاريخ',m.date?formatDate(m.date):'')}</div>
     <div class="mf-target"><b>الفئة المستهدفة:</b> ${escapeHtml(m.target||'—')}</div>
     <h3 class="mf-h">التفاصيل</h3>
     <div class="mf-text">${escapeHtml(m.details||'—').replace(/\n/g,'<br>')}</div>
@@ -1157,7 +1160,7 @@ function renderPrograms(){
       </div>
       <div class="field"><label>الفئة المستهدفة</label><div style="display:flex;flex-wrap:wrap;gap:12px;">${PROG_AUD.map((o,i)=>`<label style="font-weight:600;"><input type="checkbox" class="progAud" value="${o}" ${i===0?'checked':''}> ${o}</label>`).join('')}</div></div>
       <div class="field"><label>هدف البرنامج / التقرير</label><textarea class="longtext" style="min-height:70px" id="progReport"></textarea></div>
-      <div class="field"><label>الإجراءات (كل إجراء بسطر)</label><textarea class="longtext" style="min-height:60px" id="progActions"></textarea></div>
+      <div class="field"><label>الإجراءات (اختاري)</label><div style="display:flex;flex-wrap:wrap;gap:8px 16px;">${PROG_ACTIONS.map(o=>`<label style="font-weight:600;"><input type="checkbox" class="progAct" value="${o}"> ${o}</label>`).join('')}</div></div>
       <div class="field"><label>مسؤولة التنفيذ</label><input type="text" id="progOwner" value="${PROG_OWNER_DEFAULT}"></div>
       <button class="btn btn-primary" onclick="addProgram()">+ إضافة برنامج</button>
     </div>
@@ -1171,7 +1174,7 @@ function addProgram(){
   const dateText = document.getElementById('progDateText').value.trim();
   const track = document.getElementById('progTrack').value, kind = document.getElementById('progKind').value;
   const audience = Array.from(document.querySelectorAll('.progAud:checked')).map(x=>x.value).join('، ');
-  const actions = document.getElementById('progActions').value.trim();
+  const actions = Array.from(document.querySelectorAll('.progAct:checked')).map(x=>x.value).join('\n');
   const owner = document.getElementById('progOwner').value.trim();
   if(!title){ alert('أدخلي اسم البرنامج.'); return; }
   DATA.programs.push({id:uid(), title, date, dateText, track, kind, audience, report, actions, owner, photos:[]});
@@ -2038,7 +2041,6 @@ function renderPositiveBehavior(){
       <div class="field-row">
         <div class="field"><label>موضوع الاجتماع</label><input type="text" id="pmTopic"></div>
         <div class="field"><label>التاريخ</label><input type="date" id="pmDate"></div>
-        <div class="field"><label>الوقت</label><input type="text" id="pmTime" placeholder="مثال: 9:30 ص"></div>
       </div>
       <div class="field"><label>تقرير عن الاجتماع</label><textarea class="longtext" style="min-height:60px" id="pmReport"></textarea></div>
       <div class="field"><label>توصيات (كل توصية بسطر)</label><textarea class="longtext" style="min-height:60px" id="pmRecs"></textarea></div>
@@ -2071,7 +2073,7 @@ function addPositiveMeeting(){
   const date = document.getElementById('pmDate').value || new Date().toISOString().slice(0,10);
   const report = document.getElementById('pmReport').value.trim();
   const recommendations = document.getElementById('pmRecs').value.trim();
-  const time = document.getElementById('pmTime').value.trim();
+  const time = '';
   const attendees = document.getElementById('pmAtt').value.trim();
   if(!topic){ alert('أدخلي موضوع الاجتماع.'); return; }
   DATA.positiveMeetings.push({id:uid(), topic, date, time, report, recommendations, attendees});
