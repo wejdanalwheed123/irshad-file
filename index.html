@@ -2625,7 +2625,10 @@ async function exportPdf(){
     let first=true, pageNo=0;
     const tick=()=>new Promise(r=>setTimeout(r,30));
     window.scrollTo(0,0);
-    for(const sec of Array.from(box.querySelectorAll('.print-section'))){
+    const allSecs=Array.from(box.querySelectorAll('.print-section'));
+    for(const sec of allSecs){
+      allSecs.forEach(s=>{s.style.display=(s===sec)?'':'none'});
+      window.scrollTo(0,0); await new Promise(r=>setTimeout(r,60));
       const top=sec.getBoundingClientRect().top, H=sec.offsetHeight;
       const cuts=Array.from(sec.querySelectorAll('tr,h3,h4,.print-topbar,.print-footer,.name-list-block,.print-block')).map(e=>e.getBoundingClientRect().bottom-top);
       // plan the pages of this section
@@ -2653,6 +2656,7 @@ async function exportPdf(){
         await tick();
       }
     }
+    allSecs.forEach(s=>{s.style.display=''});
     const blob=pdf.output('blob');
     const name='سجل الإرشاد '+new Date().toISOString().slice(0,10)+'.pdf';
     let shared=false;
@@ -2666,6 +2670,7 @@ async function exportPdf(){
       setTimeout(()=>URL.revokeObjectURL(url),60000);
     }
   }catch(e){
+    box.querySelectorAll('.print-section').forEach(s=>{s.style.display=''});
     console.error(e); alert('تعذّر تصدير الملف، حاولي مرة ثانية.');
   }finally{
     document.body.classList.remove('pdf-mode'); toast.remove();
