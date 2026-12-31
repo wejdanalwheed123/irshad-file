@@ -1656,6 +1656,44 @@ function deleteDisciplineMonth(id){
   saveData();
   renderSection('discipline');
 }
+
+/* ---- سحب الشهر تلقائياً من موقعي الحضور والمتأخرات ---- */
+async function pullMonthAuto(){
+  const mk=(document.getElementById('pullMonthKey')||{}).value;
+  const thr=Math.max(1,parseInt((document.getElementById('pullThr')||{}).value)||4);
+  if(!mk){ alert('اختاري الشهر أولاً.'); return; }
+  if(!window.firebase){ alert('تعذر الاتصال، تأكدي من الإنترنت.'); return; }
+  const btn=document.getElementById('pullBtn'); if(btn){btn.disabled=true;btn.textContent='جاري السحب…';}
+  try{
+    const db = fdb || firebase.firestore();
+    const inMonth=d=> typeof d==='string' && d.slice(0,7)===mk;
+    const [rs,hs,ls]=await Promise.all([db.doc('app/roster').get(), db.collection('hudoori_days').get(), db.collection('late_days').get()]);
+    const hc=(rs.exists&&rs.data().classes)||[];
+    if(!hc.length){ alert('ما لقيت قوائم الفصول في موقع الحضور.'); return; }
+    const SKIP=['الريم فهد ناصر الصنيدح','درة فهد ناصر الصنيدح'];
+    const absCount={}, recClasses=new Set(); let recDays=0;
+    hs.forEach(doc=>{ const d=doc.data(); if(!inMonth(d.date||doc.id)) return; let any=false;
+      hc.forEach((c,i)=>{ const x=d[c.id]; if(!x||!x.rec) return; any=true; const cls=CLASS_LIST[i]||c.name; recClasses.add(c.id);
+        (c.students||[]).forEach(n=>{ if(SKIP.includes(n)) return; const k=n+'|'+cls; if(!(k in absCount)) absCount[k]=0; if(!(x.p&&x.p[n])) absCount[k]++; }); });
+      if(any) recDays++; });
+    const lateSet={}; let lateDays=0;
+    ls.forEach(doc=>{ const d=doc.data(); if(!inMonth(d.date)) return; lateDays++;
+      Object.values(d.entries||{}).forEach(e=>{ if(!e.name) return; const k=e.name+'|'+(e.cls||''); lateSet[k]=(lateSet[k]||0)+1; }); });
+    if(!recDays && !lateDays){ alert('ما لقيت أي رصد لهذا الشهر.'); return; }
+    const label=monthLabelFromKey(mk);
+    let month=DATA.disciplineMonths.find(m=>m.month===label);
+    if(!month){ month={id:uid(), month:label, absence:[], late:[], disciplined:[], absenceFile:null, lateFile:null, disciplinedFile:null}; DATA.disciplineMonths.push(month); }
+    const addTo=(key,arr)=>{ if(!Array.isArray(month[key])) month[key]=[]; const have=new Set(month[key].map(x=>tagName(x)+'|'+tagCls(x))); let n=0;
+      arr.forEach(([name,cls])=>{ const k=name+'|'+cls; if(!have.has(k)){ month[key].push({name,cls}); have.add(k); n++; } }); return n; };
+    const disc=[], freq=[];
+    Object.keys(absCount).forEach(k=>{ const [n,c]=[k.slice(0,k.lastIndexOf('|')),k.slice(k.lastIndexOf('|')+1)]; if(absCount[k]===0) disc.push([n,c]); else if(absCount[k]>=thr) freq.push([n,c,absCount[k]]); });
+    freq.sort((a,b)=>b[2]-a[2]);
+    const a1=addTo('disciplined',disc), a2=addTo('absence',freq), a3=addTo('late',Object.keys(lateSet).map(k=>[k.slice(0,k.lastIndexOf('|')),k.slice(k.lastIndexOf('|')+1)]));
+    saveData(); renderSection('discipline');
+    alert('تم ✅ شهر '+label+'\nأيام الحضور المرصودة: '+recDays+' | أيام المتأخرات: '+lateDays+'\nأُضيف — منضبطات: '+a1+' | متأخرات: '+a3+' | كثيرات الغياب: '+a2+'\n(لم يُحذف أي شيء)');
+  }catch(e){ console.error(e); alert('تعذر السحب: '+(e&&e.code==='permission-denied'?'الصلاحية مرفوضة':'تأكدي من الإنترنت')); }
+  finally{ const b=document.getElementById('pullBtn'); if(b){b.disabled=false;b.textContent='🔄 سحب الآن';} }
+}
 function monthLabelFromKey(mk){
   const [y,m] = mk.split('-');
   const d = new Date(Number(y), Number(m)-1, 1);
@@ -1826,6 +1864,13 @@ function renderDiscipline(){
         <div class="field"><label>إضافة شهر جديد (ميلادي)</label><input type="month" id="newMonthLabel"></div>
       </div>
       <button class="btn btn-primary" onclick="addDisciplineMonth()">+ إضافة شهر</button>
+      <div style="margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:10px; background:#f4faf6;">
+        <label style="display:block; font-size:13px; font-weight:700; margin-bottom:6px;">🔄 سحب الشهر تلقائياً (من موقع الحضور + موقع المتأخرات)</label>
+        <div class="field-row"><div class="field"><label>الشهر</label><input type="month" id="pullMonthKey"></div>
+        <div class="field"><label>كثيرة الغياب من (أيام)</label><input type="number" id="pullThr" min="1" max="20" value="4"></div></div>
+        <button class="btn btn-primary" id="pullBtn" onclick="pullMonthAuto()">🔄 سحب الآن</button>
+        <div style="font-size:11.5px; color:var(--ink-soft); margin-top:6px;">يضيف المنضبطات والمتأخرات وكثيرات الغياب للشهر. يضيف فقط، لا يحذف شيئاً.</div>
+      </div>
       <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--line);">
         <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-soft); margin-bottom:6px;">📥 استيراد حصر شهري (ملف مُصدّر من موقع الغياب أو موقع التأخير)</label>
         <input type="file" accept=".json,application/json" onchange="importMonthTally(this.files)" style="font-size:12.5px;">
